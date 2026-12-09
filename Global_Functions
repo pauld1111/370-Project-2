@@ -1,3 +1,5 @@
+import numpy as np
+import scipy.sparse as sp
 #Global functions document; table of contents
 #  1: General Functions
 #  2: Structural Functions
@@ -7,3 +9,9 @@
 # 1: General Functions
 #-----------------------------------------------------------------------------------------
 
+
+
+
+#-----------------------------------------------------------------------------------------
+# 1: Structural Functions
+#-----------------------------------------------------------------------------------------
