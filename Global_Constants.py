@@ -17,9 +17,9 @@ import numpy as np
 L_PLATE = 0.100        # m   square side of the structural panel (10 cm)
 H_PLATE = 0.005        # m   panel thickness (5 mm)
 L_BUMPER = 0.100       # m   whipple shield side (10 cm)
-H_BUMPER = 0.005       # m   whipple shield thickness (5 mm)
+H_BUMPER = 0.035e-3    # m   whipple shield thickness
 S_STANDOFF = 0.050     # m   [PLACEHOLDER] bumper-to-panel standoff
-R0_CLOUD = 0.005       # m   [PLACEHOLDER] cloud radius at the bumper
+
 
 # --------------------------------------------------------------------------
 # MATERIALS  (room-temperature values, ~25 C)
