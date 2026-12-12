@@ -22,14 +22,24 @@ temp_k = 10.0
 # 2a: Aluminum 6061-T6
 alpha_6061 = 23.6e-6  # 1/K
 rho_6061_ref = 2.70       # g/cm^3
-v_6061 = 0.33
+nu_6061 = 0.33
+e_6061 = 68.9e9 # pa
+ys_6061 = 276e6 # pa
 
 # 2b: Aluminum 7075-T6
 alpha_7075 = 23.6e-6  # 1/K
 rho_7075_ref = 2.81       # g/cm^3
-v_7075 = 0.33
+nu_7075 = 0.33
+e_7075 = 71.7e9 # pa
+ys_7075 = 503e6 # pa
+
 
 # 2c: Panel Specifications
 depth = 0.005  # meters
-length = 1.0   # meters
-width = 1.0    # meters
+length = 0.01   # meters
+width = 0.01    # meters
+
+# 2d: Shield Specifications
+s_depth = 0.001
+s_length = 0.01
+s_width = 0.01

@@ -44,7 +44,7 @@ def get_aluminum_density(temp_k: float, rho_ref: float, alpha_ref: float) -> flo
     return rho_t
 
 #2a: Aluminum 6061-T6
-def get_rho_6061(temp): return get_aluminum_density(temp, gv.rho_6061_ref, gv.alpha_6061) 
+def get_rho_6061(temp): return get_aluminum_density(temp, gv.rho_6061_ref, gv.alpha_6061)
 
 #2b: Aluminum 7075-T6
 def get_rho_7075(temp): return get_aluminum_density(temp, gv.rho_7075_ref, gv.alpha_7075)
