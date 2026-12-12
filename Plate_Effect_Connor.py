@@ -11,7 +11,7 @@ nu = 0.3           # Poisson's ratio
 rho = 7850         # Density (kg/m^3)
 thickness = 0.01    # Plate thickness (m)
 Lx, Ly = 1.0, 1.0  # Spatial dimensions
-nx, ny = 24, 24    # Increased mesh density for smoother gradient plots
+nx, ny = 24, 24    # Mesh density
 
 x = np.linspace(0, Lx, nx + 1)
 y = np.linspace(0, Ly, ny + 1)
@@ -20,7 +20,6 @@ nodes = np.vstack([X.ravel(), Y.ravel()]).T
 num_nodes = len(nodes)
 num_dof = 2 * num_nodes
 
-# Generate CST Triangles
 elements = []
 for j in range(ny):
     for i in range(nx):
@@ -31,6 +30,7 @@ for j in range(ny):
         elements.append([n0, n1, n2])
         elements.append([n1, n3, n2])
 elements = np.array(elements)
+num_elements = len(elements)
 
 # Plane Stress Elastic Matrix
 D = (E / (1 - nu**2)) * np.array([
@@ -40,9 +40,10 @@ D = (E / (1 - nu**2)) * np.array([
 ])
 
 # =============================================================================
-# 2. MATRIX ASSEMBLY & BOUNDARY CONDITIONS
+# 2. MATRIX ASSEMBLY & B-MATRIX PRE-CALCULATION
 # =============================================================================
 I, J, V_K, V_M = [], [], [], []
+B_matrices = [] # Pre-store element shape function derivatives for fast stress calculations
 
 for elem in elements:
     dofs = []
@@ -61,9 +62,10 @@ for elem in elements:
         [0,    c[0], 0,    c[1], 0,    c[2]],
         [c[0], b[0], c[1], b[1], c[2], b[2]]
     ])
+    B_matrices.append(B)
     
     Ke = B.T @ D @ B * Area * thickness
-    Me = (rho * thickness * Area / 3) * np.eye(6)  # Lumped mass
+    Me = (rho * thickness * Area / 3) * np.eye(6)
     
     for r in range(6):
         for c_idx in range(6):
@@ -73,7 +75,7 @@ for elem in elements:
 K_global = sp.coo_matrix((V_K, (I, J)), shape=(num_dof, num_dof)).tocsr()
 M_global = sp.coo_matrix((V_M, (I, J)), shape=(num_dof, num_dof)).tocsr()
 
-# Boundary Conditions: Fully clamped/fixed perimeter
+# Boundary Conditions
 fixed_dofs = []
 for node_idx, (x_c, y_c) in enumerate(nodes):
     if x_c == 0 or x_c == Lx or y_c == 0 or y_c == Ly:
@@ -82,84 +84,90 @@ fixed_dofs = np.array(fixed_dofs)
 free_dofs = np.delete(np.arange(num_dof), fixed_dofs)
 
 # =============================================================================
-# 3. TRANSIENT SOLUTION LOGIC WITH PEAK MAGNITUDE TRACKING
+# 3. INITIAL CONDITIONS & EXPLICIT SOLVER WITH STRESS TRACKING
 # =============================================================================
 v0 = np.zeros(num_dof)
 for node_idx, (x_c, y_c) in enumerate(nodes):
-    # Centered rectangular impact zone
     if 0.4 <= x_c <= 0.6 and 0.4 <= y_c <= 0.6:
-        v0[2 * node_idx + 1] = -100.0  # -100 m/s vertical velocity
+        v0[2 * node_idx + 1] = -100.0 # Instantaneous impact velocity
 
 M_free = M_global[np.ix_(free_dofs, free_dofs)].tocsc()
 K_free = K_global[np.ix_(free_dofs, free_dofs)].tocsc()
 M_inv = inv(M_free)
 
-dt = 1e-6          # Explicit step resolution
-total_steps = 250  # Capture the first primary wave propagation cycle
+dt = 1e-6
+total_steps = 250
 
 u_free = np.zeros(len(free_dofs))
 v_free = v0[free_dofs]
 a_free = -M_inv @ (K_free @ u_free)
 u_prev_free = u_free - dt * v_free + (dt**2 / 2) * a_free
 
-# Array to store the absolute peak deformation magnitude recorded at each node
-max_node_deform = np.zeros(num_nodes)
+# Arrays to keep track of maximum configurations over time
+max_elem_deform = np.zeros(num_elements)
+max_elem_stress = np.zeros(num_elements)
 
-# Central Difference Explicit Integration Loop
+# Time Loop
 for step in range(total_steps):
     a_free = -M_inv @ (K_free @ u_free)
     u_next_free = 2 * u_free - u_prev_free + (dt**2) * a_free
     
-    # Expand free DOFs out to full structural space array
     u_full = np.zeros(num_dof)
     u_full[free_dofs] = u_free
     
-    # Extract u and v displacements for every node at this specific microsecond
-    u_x = u_full[0::2]
-    u_y = u_full[1::2]
-    
-    # Compute absolute magnitude: sqrt(u_x^2 + u_y^2)
-    current_magnitude = np.sqrt(u_x**2 + u_y**2)
-    
-    # Element-wise maximum retention filter
-    max_node_deform = np.maximum(max_node_deform, current_magnitude)
-    
-    # Step forward
+    # Calculate deformation and stress per element at this time increment
+    for e_idx, elem in enumerate(elements):
+        # Element global DOF indexes
+        dofs = [2*elem[0], 2*elem[0]+1, 2*elem[1], 2*elem[1]+1, 2*elem[2], 2*elem[2]+1]
+        u_elem = u_full[dofs]
+        
+        # 1. Track displacement magnitude
+        mag = np.mean(np.sqrt(u_full[0::2][elem]**2 + u_full[1::2][elem]**2))
+        if mag > max_elem_deform[e_idx]:
+            max_elem_deform[e_idx] = mag
+            
+        # 2. Track stress tensor components: sigma = D * B * u
+        B = B_matrices[e_idx]
+        sigma = D @ B @ u_elem
+        sig_xx, sig_yy, tau_xy = sigma[0], sigma[1], sigma[2]
+        
+        # 3. Calculate Von Mises scalar stress
+        von_mises = np.sqrt(sig_xx**2 + sig_yy**2 - sig_xx*sig_yy + 3*tau_xy**2)
+        if von_mises > max_elem_stress[e_idx]:
+            max_elem_stress[e_idx] = von_mises
+            
     u_prev_free = u_free.copy()
     u_free = u_next_free.copy()
 
-# Map node maximum deformations to element values by averaging the 3 corner nodes
-max_elem_deform = np.zeros(len(elements))
-for idx, elem in enumerate(elements):
-    max_elem_deform[idx] = np.mean(max_node_deform[elem]) * 1000.0  # Convert to mm
+# Scaling units for clarity
+max_elem_deform *= 1000.0  # Convert to mm
+max_elem_stress /= 1e6     # Convert to MPa
 
 # =============================================================================
-# 4. GENERATING THE 2D GRADIENT GRADIENT PLOT
+# 4. SIDE-BY-SIDE SIDE COMPARISON PLOTTING
 # =============================================================================
-plt.figure(figsize=(8, 7))
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6.5))
 
-# Create continuous field fill mapping using matplotlib's tripcolor
-tripcolor_plot = plt.tripcolor(
-    nodes[:, 0], nodes[:, 1], elements, 
-    facecolors=max_elem_deform, 
-    cmap='viridis', 
-    shading='flat'
-)
+# Plot 1: Maximum Displacement Gradient
+plot_def = ax1.tripcolor(nodes[:, 0], nodes[:, 1], elements, facecolors=max_elem_deform, cmap='viridis', shading='flat')
+ax1.triplot(nodes[:, 0], nodes[:, 1], elements, color='white', linewidth=0.2, alpha=0.3)
+ax1.set_title("Maximum Displacement Magnitude", fontsize=11, fontweight='bold')
+ax1.set_xlabel("Width X (m)")
+ax1.set_ylabel("Height Y (m)")
+ax1.axis('equal')
+cbar1 = fig.colorbar(plot_def, ax=ax1, pad=0.04)
+cbar1.set_label("Displacement (mm)")
 
-# Overlap element mesh line frameworks faintly to display discretization boundaries
-plt.triplot(nodes[:, 0], nodes[:, 1], elements, color='white', linewidth=0.2, alpha=0.3)
+# Plot 2: Maximum Von Mises Stress Gradient
+plot_strs = ax2.tripcolor(nodes[:, 0], nodes[:, 1], elements, facecolors=max_elem_stress, cmap='magma', shading='flat')
+ax2.triplot(nodes[:, 0], nodes[:, 1], elements, color='white', linewidth=0.2, alpha=0.3)
+ax2.set_title("Maximum Von Mises Stress Distribution Field", fontsize=11, fontweight='bold')
+ax2.set_xlabel("Width X (m)")
+ax2.set_ylabel("Height Y (m)")
+ax2.axis('equal')
+cbar2 = fig.colorbar(plot_strs, ax=ax2, pad=0.04)
+cbar2.set_label("Stress intensity (MPa)")
 
-# Highlight boundaries and add descriptions
-plt.title("2D Gradient Profile: Maximum Elastic Deformation (mm)\nInstantaneous Impact Shockwave Distribution Field", fontsize=11, fontweight='bold', pad=15)
-plt.xlabel("Plate Width X (m)", fontsize=10)
-plt.ylabel("Plate Height Y (m)", fontsize=10)
-
-# Configure colorbar indicator panel
-cbar = plt.colorbar(tripcolor_plot, pad=0.04)
-cbar.set_label("Max Displacement Magnitude (mm)", fontsize=10)
-
-plt.axis('equal')
-plt.xlim(0, Lx)
-plt.ylim(0, Ly)
+plt.suptitle("Instantaneous Impact Structural Performance Gradients", fontsize=13, fontweight='bold', y=0.98)
 plt.tight_layout()
 plt.show()
