@@ -18,7 +18,7 @@ L_PLATE = 0.100        # m   square side of the structural panel (10 cm)
 H_PLATE = 0.005        # m   panel thickness (5 mm)
 L_BUMPER = 0.100       # m   whipple shield side (10 cm)
 H_BUMPER = 0.035e-3    # m   whipple shield thickness
-S_STANDOFF = 0.050     # m   [PLACEHOLDER] bumper-to-panel standoff
+S_STANDOFF = 0.050     # m   bumper-to-panel standoff
 
 
 # --------------------------------------------------------------------------
@@ -82,7 +82,7 @@ SUBSAMPLE = 8          # sub-cell sampling for the disk-load footprint
 # --------------------------------------------------------------------------
 # DEFAULT LOAD (stand-ins until the debris-cloud notebook delivers numbers)
 # --------------------------------------------------------------------------
-R_OVER_L_DEFAULT = 0.32592
+R_OVER_L_DEFAULT = 0.3234734618205383
 TAU_OVER_T1_DEFAULT = 0.15
 
 # Kirchhoff validity guard rails
