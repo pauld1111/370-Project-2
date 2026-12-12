@@ -59,6 +59,43 @@ def kirchhoff_checks(L, h, E, nu, rho, tau, R):
 
 
 # ==========================================================================
+# DEBRIS CLOUD 
+# ==========================================================================
+
+def cloud_pulse(MP, Um, K, S, G=1.0, Q=1.0, R0=0.0, beta=1.0, eta=1.0):
+    """
+    Load pulse delivered to the panel by the Swift debris cloud.
+
+    MP   : projectile mass, kg
+    Um   : impact velocity, m/s
+    K    : areal density ratio (bumper / projectile)
+    S    : bumper-to-panel standoff, m
+    G, Q : Swift hole-diameter and expansion-energy factors
+    R0   : cloud radius at the bumper, m
+    beta, eta : impulse factors (J = beta * eta * MP * Um)
+
+    Returns J (N*s), tau (s), R (m).
+    Requires Q*K*G**2 < 1 (forward cone); returns NaN for tau and R otherwise.
+    """
+    s = G * np.sqrt(Q * K)              # = Ue/Uc = sin(theta)
+
+    # Impulse
+    J = beta * eta * MP * Um
+
+    if s >= 1:
+        return J, np.nan, np.nan        # Ue >= Uc: no forward cone
+
+    # Load duration: tau = S*(1/Umin - 1/Umax)
+    tau = 2 * S * s * (1 + K * G**2) / (Um * (1 - Q * K * G**2))
+
+    # Footprint radius: R = R0 + S*tan(theta)
+    tan_theta = s / np.sqrt(1 - Q * K * G**2)
+    R = R0 + S * tan_theta
+
+    return J, tau, R
+
+
+# ==========================================================================
 # SPATIAL OPERATORS
 # ==========================================================================
 def _D2_dirichlet(N, dx):
