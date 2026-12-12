@@ -82,7 +82,7 @@ SUBSAMPLE = 8          # sub-cell sampling for the disk-load footprint
 # --------------------------------------------------------------------------
 # DEFAULT LOAD (stand-ins until the debris-cloud notebook delivers numbers)
 # --------------------------------------------------------------------------
-R_OVER_L_DEFAULT = 0.15
+R_OVER_L_DEFAULT = 0.32592
 TAU_OVER_T1_DEFAULT = 0.15
 
 # Kirchhoff validity guard rails
