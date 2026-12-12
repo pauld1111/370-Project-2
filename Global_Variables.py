@@ -33,6 +33,7 @@ nu_7075 = 0.33
 e_7075 = 71.7e9 # pa
 ys_7075 = 503e6 # pa
 
+# peepee
 
 # 2c: Panel Specifications
 depth = 0.005  # meters
