@@ -130,11 +130,15 @@ def build_biharmonic(N, L, bc="clamped"):
 # ==========================================================================
 # LOAD
 # ==========================================================================
-def disk_footprint(N, L, R, sub=GC.SUBSAMPLE, center=None):
-    """Flattened nodal weights g with  sum(g)*dx^2 = 1  for a uniform disk of
+def disk_footprint(N, L, R, sub=GC.SUBSAMPLE, center=None, profile="tophat"):
+    """Flattened nodal weights g with  sum(g)*dx^2 = 1  for a disk load of
     radius R (centred on the plate by default).  Each node's weight is the
-    fraction of its dx-by-dx cell covered by the disk (sub x sub sampling),
-    which removes most of the staircase error of a plain r<R mask."""
+    cell average of the profile (sub x sub sampling), which removes most of
+    the staircase error of a plain r<R mask.
+
+    profile : "tophat"    uniform pressure inside r < R
+              "parabolic" pressure proportional to 1 - r^2/R^2 (zero at r = R);
+                          smooth edge, converges for very short pulses"""
     dx = L / (N + 1)
     if center is None:
         center = (L / 2, L / 2)
@@ -143,8 +147,14 @@ def disk_footprint(N, L, R, sub=GC.SUBSAMPLE, center=None):
     off = ((np.arange(sub) + 0.5) / sub - 0.5) * dx
     ox = off[None, None, :, None]
     oy = off[None, None, None, :]
-    inside = ((xs + ox - center[0])**2 + (ys + oy - center[1])**2) <= R**2
-    frac = inside.mean(axis=(2, 3))
+    r2 = (xs + ox - center[0])**2 + (ys + oy - center[1])**2
+    if profile == "tophat":
+        val = (r2 <= R**2).astype(float)
+    elif profile == "parabolic":
+        val = np.clip(1.0 - r2 / R**2, 0.0, None)
+    else:
+        raise ValueError(f"unknown profile: {profile}")
+    frac = val.mean(axis=(2, 3))
     total = frac.sum() * dx**2
     if total <= 0:
         raise ValueError("Disk smaller than the grid: increase R or N")
@@ -313,17 +323,18 @@ def pick_dt(tau, T1, nper_tau=GC.NPER_TAU, nper_T1=GC.NPER_T1):
 
 
 def run_pulse(solver, J, tau, R, n_T1=GC.N_T1_RUN, nper_tau=GC.NPER_TAU,
-              nper_T1=GC.NPER_T1, **kw):
+              nper_T1=GC.NPER_T1, profile="tophat", **kw):
     """Half-sine pulse of impulse J [N s], duration tau, disk radius R."""
-    g = disk_footprint(solver.N, solver.L, R)
+    g = disk_footprint(solver.N, solver.L, R, profile=profile)
     force = lambda t: half_sine_pulse(t, J, tau) * g
     t_end = tau + n_T1 * solver.T1
     return solver.march(force, t_end, pick_dt(tau, solver.T1, nper_tau, nper_T1), **kw)
 
 
-def run_impulsive(solver, J, R, n_T1=GC.N_T1_RUN, nper_T1=GC.NPER_T1, **kw):
+def run_impulsive(solver, J, R, n_T1=GC.N_T1_RUN, nper_T1=GC.NPER_T1,
+                  profile="tophat", **kw):
     """tau -> 0 limit:  w=0, w_t = J g/(rho h) at t=0+, free vibration after."""
-    g = disk_footprint(solver.N, solver.L, R)
+    g = disk_footprint(solver.N, solver.L, R, profile=profile)
     v0 = J * g / (solver.rho * solver.h)
     return solver.march(None, n_T1 * solver.T1, solver.T1 / nper_T1, v0=v0, **kw)
 
