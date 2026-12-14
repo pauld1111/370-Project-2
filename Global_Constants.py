@@ -74,8 +74,8 @@ STATIC_EDGE_MOMENT_CLAMPED = 0.0513  # |M_edge| = c * q L^2  (mid-edge, any nu)
 # NUMERICAL DEFAULTS
 # --------------------------------------------------------------------------
 N_DEFAULT = 41         # interior nodes per side (ODD so a node sits at the centre)
-NPER_TAU = 40          # time steps per load duration  (dt <= tau/NPER_TAU)
-NPER_T1 = 200          # time steps per fundamental period (dt <= T1/NPER_T1)
+NPER_TAU = 100          # time steps per load duration  (dt <= tau/NPER_TAU)
+NPER_T1 = 500          # time steps per fundamental period (dt <= T1/NPER_T1)
 N_T1_RUN = 3.0         # simulate this many T1 after the load ends
 SUBSAMPLE = 8          # sub-cell sampling for the disk-load footprint
 
