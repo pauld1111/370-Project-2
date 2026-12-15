@@ -68,7 +68,7 @@ each step.
 * `numpy`, `scipy`, `matplotlib`, and Jupyter.
 
 ```bash
-pip install numpy scipy matplotlib jupyter
+pip install -r requirements.txt
 ```
 
 Keep `Global_Constants.py`, `Global_Functions.py` and both notebooks in the **same folder**.
