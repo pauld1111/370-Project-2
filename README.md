@@ -62,7 +62,7 @@ each step.
   The static test in the notebook shows this wall stress converges at about first order, so
   the stress is the limiting quantity in the resolution study.
 
-  ## Setup
+## Setup
 
 * Python 3.10 or later (the notebook was last run with Python 3.15).
 * `numpy`, `scipy`, `matplotlib`, and Jupyter.
