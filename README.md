@@ -141,7 +141,9 @@ print("J_crit [N s] =", GF.critical_impulse(mat["sigma_y"], Sigma))
 * The wall is assumed free of thermal stress (checked only as a caveat via
   `thermal_restrained_stress`).
 * The temperature tables in `Global_Constants.py` for Al 6061-T6 are marked `[APPROX]`.
-  Check them against a vetted source (the report's yield table is from ASM, 1990).
+  Since thermal analysis was not the focus of this report, the team determined it was sufficient
+  to use approximated values. If these results are to be used in the future or expanded upon, 
+  these thermal values should be checked against a vetted source (the report's yield table is from ASM, 1990).
 * Cloud model: no hole-diameter or energy-partition calibration (`G = Q = 1`), centered load,
   `beta = eta = 1`.
 * The notebook shows figures inline and does not save them. Add `fig.savefig(...)` to the cells
